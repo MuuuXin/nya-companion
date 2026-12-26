@@ -17,6 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - run: swift --version && xcrun --show-sdk-version
-      - run: ./test.sh
+      # File watchers and account callbacks share the small runner’s worker pool.
+      - run: ./test.sh --no-parallel
       - run: ./build.sh
       - run: ./tools/animation-debugger/build.sh
