@@ -1,12 +1,14 @@
 # NyaCompanion
 
-<p>
-  <img src="assets/actions/idle/01.png" width="144" alt="待机">
-  <img src="assets/office/typing/01.png" width="144" alt="敲键盘">
-  <img src="assets/sofa/frames/asleep.png" width="144" alt="在懒人沙发上侧睡">
+<p align="center">
+  <img src="previews/typing.gif" width="29%" alt="工作时坐在电脑前敲键盘">
+  <img src="previews/swing.gif" width="29%" alt="躺在懒人沙发上交替摆腿">
+  <img src="previews/gaze.gif" width="29%" alt="待机时左右张望，偶尔眨眼">
 </p>
 
-一只住在 Mac 桌面上的小搭档。它随 Codex 的工作状态敲键盘、等待审批、提醒任务完成，额度耗尽时会躺进懒人沙发。鼠标轻点或来回摸头时，手上的工作仍会继续。
+NyaCompanion 是一只陪你写代码的 macOS 桌宠。她随 Codex 的工作状态敲键盘、等待审批、提醒任务完成，额度耗尽时会躺进懒人沙发。鼠标轻点或来回摸头时，手上的工作仍会继续。
+
+An interactive desktop pet for Codex on macOS. She types while you work, lets you know when a task needs approval, and curls up on her beanbag when you run out of quota.
 
 这是一个独立的个人项目，与 OpenAI 无隶属或赞助关系。
 
