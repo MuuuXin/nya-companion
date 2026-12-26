@@ -1,8 +1,6 @@
 .build/
 dist/
 .DS_Store
-archive/*
-!archive/README.md
 *.xcuserstate
 .swiftpm/
 node_modules/
@@ -38,3 +36,16 @@ credentials.json
 *.xcarchive/
 *.dSYM/
 *.xcresult/
+
+# Local art drafts, review exports and experiments
+/archive/
+/experiments/
+/private/
+/previews/*/
+/assets/character/
+/assets/**/originals/
+/assets/running/unadorned/
+/assets/running/knot.png
+/assets/petting/手修*/
+*.psb
+*.bundle
