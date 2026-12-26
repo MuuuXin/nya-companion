@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NyaCompanion · 动画审查</title>
+<link rel="icon" href="../resources/app/AppIcon.png">
+<link rel="stylesheet" href="review.css">
+<script defer src="timeline.js"></script>
+<script defer src="review.js"></script>
+</head>
+<body>
+<header>
+  <img src="../resources/app/AppIcon.png" width="44" height="44" alt="">
+  <strong>NyaCompanion</strong><span>动画审查</span>
+  <button id="theme" type="button" aria-pressed="false"><i></i><span>深色背景</span></button>
+</header>
+<main>
+  <aside>
+    <nav id="nav" aria-label="动画分类"></nav>
+  </aside>
+  <article>
+    <div class="title">
+      <h1 id="title">加载画面…</h1>
+      <select id="zoom" aria-label="显示尺寸">
+        <option value="132">桌宠尺寸</option><option value="264" selected>两倍尺寸</option><option value="384">放大查看</option>
+      </select>
+    </div>
+    <p id="note"></p>
+    <div id="stage"></div>
+    <div class="controls">
+      <button id="prev" aria-label="上一帧" title="上一帧（←）"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+      <button id="play" title="播放或暂停（空格）"><svg viewBox="0 0 24 24"><path id="symbol" d="M7 4 20 12 7 20z"/></svg></button>
+      <button id="next" aria-label="下一帧" title="下一帧（→）"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+      <input id="position" type="range" min="0" value="0" step="1" aria-label="定位到帧">
+      <output id="time"></output>
+      <select id="speed" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1 ×</option><option value="2">2 ×</option></select>
+    </div>
+    <div class="frameTitle"><h2>逐帧</h2><output id="status"></output><div id="downloads"></div></div>
+    <div id="frames" aria-label="点击单帧查看"></div>
+    <p class="tip">单击缩略图停在该帧，按 ← → 逐帧移动，空格键播放或暂停。</p>
+    <div id="error" role="alert" hidden></div>
+  </article>
+</main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Optional tooling for NyaCompanion animation sources and previews",
+  "scripts": {
+    "pack": "node art/pack-main.cjs && node art/pack-office.cjs && node art/pack-sofa.cjs",
+    "check": "node art/pack-main.cjs --check && node art/pack-office.cjs --check && node art/pack-sofa.cjs --check"
+  },
+  "dependencies": { "sharp": "0.35.3" }
+}

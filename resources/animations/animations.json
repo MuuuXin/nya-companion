@@ -1,0 +1,11 @@
+{
+  "idle":          { "frameMilliseconds": [1680, 660, 660, 840, 840, 1920], "loop": true },
+  "running-right": { "frameMilliseconds": [100, 100, 100, 100, 100, 100, 100, 100], "loop": true },
+  "running-left":  { "frameMilliseconds": [100, 100, 100, 100, 100, 100, 100, 100], "loop": true },
+  "waving":        { "frameMilliseconds": [140, 140, 140, 280], "loop": false },
+  "jumping":       { "frameMilliseconds": [140, 140, 140, 140, 280], "loop": false },
+  "failed":        { "frameMilliseconds": [140, 140, 140, 140, 140, 140, 140, 240], "loop": false },
+  "waiting":       { "frameMilliseconds": [150, 150, 150, 150, 150, 260], "loop": true },
+  "running":       { "frameMilliseconds": [120, 120, 120, 120, 120, 220], "loop": true },
+  "review":        { "frameMilliseconds": [150, 150, 150, 150, 150, 280], "loop": true }
+}
