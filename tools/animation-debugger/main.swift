@@ -17,7 +17,9 @@ private func check(_ library: SceneLibrary) throws {
                     precondition(labels == keys.map { "侧睡/0\($0)" })
                 case .standPat: precondition(labels.contains("站姿/06"))
                 case .workPat: precondition(frames.allSatisfy { ($0.steam != nil) == night })
-                case .limit, .weekLimit: precondition(labels.last == (night ? "asleep" : "resting"))
+                case .limit, .weekLimit:
+                    precondition(labels.prefix(7) == ["pauseTyping", "closing", "closed", "pushOff", "airborne", "falling", "resting"])
+                    precondition(labels.last == (night ? "asleep" : "resting"))
                 case .roll: precondition(labels == ["resting","leaning","onSide","asleep","onSide","leaning","resting"])
                 case .runLeft, .runRight: precondition(frames.count == 8)
                 default: break

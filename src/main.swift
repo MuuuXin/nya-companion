@@ -42,10 +42,12 @@ case "--configure-hooks":
 case "--validate-bundle":
     do {
         let loaded = try PetResources.bundled.load()
-        print("Loaded \(loaded.art.animations.count) animations, \(loaded.art.lookFrames.count) gaze poses, " +
+        let helpers = try PetResources.bundled.loadHelpers()
+        let looks = try PetResources.bundled.loadQuotaLooks()
+        print("Loaded \(helpers.count) helper poses, \(looks.count) quota looks, \(loaded.art.animations.count) animations, \(loaded.art.lookFrames.count) gaze poses, " +
               "\(loaded.poses.frames.count) standing and dozing frames, \(loaded.poses.work.count) work pat frames, " +
-              "\(loaded.poses.coffee.count) coffee frames, " +
-              "\(loaded.sofa.frames.count) sofa frames and \(loaded.sofa.pats.count) sofa pat frames.")
+              "\(loaded.poses.puzzled.count) puzzled looks, \(loaded.poses.coffee.count) coffee frames, " +
+              "\(loaded.sofa.frames.count) sofa frames, \(loaded.sofa.leap.count) leap frames and \(loaded.sofa.pats.count) sofa pat frames.")
     } catch {
         printError(error.localizedDescription)
         exit(1)

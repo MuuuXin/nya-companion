@@ -20,6 +20,20 @@ private final class PetView: NSView {
     var drag: PetDrag?
     var gaze = PetGaze()
     var pendingTap: CGPoint?
+    // Cache only the high-resolution running and typing-pat frames.
+    private var sampled: [ObjectIdentifier: CGImage] = [:]
+
+    func resetSamples() { sampled.removeAll() }
+
+    private func desktopImage(_ image: CGImage) -> CGImage {
+        guard image.width > PetArt.width else { return image }
+        let key = ObjectIdentifier(image)
+        if let cached = sampled[key] { return cached }
+        let result = DesktopFrames.sample(image, at: DesktopFrames.petSize)
+        sampled[key] = result
+        return result
+    }
+
     var frameImage: CGImage? {
         didSet {
             if frameImage !== oldValue { needsDisplay = true }
@@ -29,6 +43,9 @@ private final class PetView: NSView {
         didSet {
             if coffeeImage !== oldValue { needsDisplay = true }
         }
+    }
+    var nod: CGFloat = 0 {
+        didSet { if nod != oldValue { needsDisplay = true } }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -40,7 +57,15 @@ private final class PetView: NSView {
             let image = NSImage(cgImage: cgImage, size: bounds.size)
             image.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        drawImage(frameImage)
+        if nod > 0 {
+            context.saveGState()
+            context.translateBy(x: 0, y: bounds.height)
+            context.scaleBy(x: 1, y: -1)
+            HelperArt.drawPet(desktopImage(frameImage), nod: nod, in: context)
+            context.restoreGState()
+        } else {
+            drawImage(desktopImage(frameImage))
+        }
         if let coffeeImage { drawImage(coffeeImage) }
     }
 
@@ -75,6 +100,7 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let quotaRing = QuotaRing()
     private let spriteView = PetView()
     private var panel: PetPanel?
+    private var helperPanel: HelperPanel?
     private var statusItem: NSStatusItem?
     private var toggleItem: NSMenuItem?
     private var timer: Timer?
@@ -92,6 +118,8 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var night = false
     private var usingBundledArt = true
     private var beanbag = Beanbag()
+    private var deskLooks: [CGImage] = []
+    private var quotaMood = QuotaMood.Performance()
     private var sofa: BeanbagAtlas?
     private var poses: PetPoseAtlas?
     private var sleepStart: TimeInterval?
@@ -115,6 +143,8 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         do {
             let builtIn = try resources.load()
+            deskLooks = try resources.loadQuotaLooks()
+            helperPanel = HelperPanel(images: try resources.loadHelpers())
             sofa = builtIn.sofa
             poses = builtIn.poses
             art = PetArtSlot(builtIn.art)
@@ -140,8 +170,15 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                      readAccount: client.map { $0.read(requested:) },
                                      quota: { [weak self] display in
             DispatchQueue.main.async {
-                self?.quotaRing.update(display)
-                self?.beanbag.update(display, at: ProcessInfo.processInfo.systemUptime)
+                guard let self else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                self.quotaRing.update(display)
+                self.beanbag.update(display, at: now)
+                self.quotaMood.update(display, at: now)
+            }
+        }, helpers: { [weak self] update in
+            DispatchQueue.main.async {
+                self?.helperPanel?.helpers.update(update, at: ProcessInfo.processInfo.systemUptime)
             }
         }, completed: { [weak self] title in
             DispatchQueue.main.async {
@@ -187,7 +224,7 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func makePanel() {
-        let size = NSSize(width: 132, height: 143)
+        let size = DesktopFrames.petSize
         let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
         let fallback = NSPoint(x: screen.maxX - size.width - 28, y: screen.minY + 38)
         let saved = preferences.string(forKey: "windowOrigin").map(NSPointFromString)
@@ -278,6 +315,7 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
             sleepStart = nil
             pat = PetPat()
             spriteView.gaze = PetGaze()
+            helperPanel?.hide()
             quotaRing.hide()
             quotaRing.notice = PetNotice()
             panel.orderOut(nil)
@@ -317,6 +355,7 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.loadID == id else { return }
                     self.art = loaded
+                    self.spriteView.resetSamples()
                     self.usingBundledArt = atlas == self.resources.atlas
                     self.spriteView.gaze = PetGaze()
                     if remember {
@@ -413,11 +452,21 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                        mouse: mouse, pet: panel.frame)
         sleepStart = resting ? (sleepStart ?? now) : nil
         let working = presentation.activity == .running
-        let coffee = usingBundledArt && night && working && !dragging && lounge == nil
-        spriteView.coffeeImage = coffee ? poses?.coffeeImage(typingFrame: position ?? 0,
-            cycle: Int(elapsed / animation.timing.duration), reduced: reduceMotion) : nil
+        let desk = usingBundledArt && (working || idle) && !dragging && lounge == nil
+        helperPanel?.follow(panel, at: now, reduced: reduceMotion, enabled: usingBundledArt, desk: desk)
+        spriteView.nod = 0
+        let coffee = usingBundledArt && night && !dragging
+        if coffee && lounge?.atDesk == true {
+            spriteView.coffeeImage = poses?.coffee.first
+        } else {
+            spriteView.coffeeImage = coffee && working && lounge == nil ? poses?.coffeeImage(
+                typingFrame: position ?? 0, cycle: Int(elapsed / animation.timing.duration), reduced: reduceMotion) : nil
+        }
         let drawing = PetPose.choose(pat: reaction, sleep: sleepStart.map { now - $0 },
                                      working: working, typingFrame: position ?? 0, reduced: reduceMotion)
+        let response = helperPanel?.response
+        let quotaLook = desk ? quotaMood.look(at: now, reduced: reduceMotion,
+            distracted: response != nil || drawing != nil || resting || pat.holdingGaze) : .none
         let canLook = idle && lounge == nil && !resting && !reduceMotion && !art.lookFrames.isEmpty
         if !canLook || reaction != nil { spriteView.gaze = PetGaze() }
         // The whole sofa moves with the panel, without interrupting its animation.
@@ -427,10 +476,18 @@ final class PetApplication: NSObject, NSApplicationDelegate, NSWindowDelegate {
            let animation = art.animations[run.direction.rawValue] {
             let frame = animation.timing.frame(at: run.elapsed) ?? (animation.frames.count - 1)
             spriteView.frameImage = animation.frames[reduceMotion ? 0 : frame]
+        } else if desk, let response, let poses {
+            spriteView.nod = response.nod
+            spriteView.frameImage = response.image(in: poses)
         } else if usingBundledArt, let drawing, let poses {
             spriteView.frameImage = poses[drawing]
         } else if resting {
             spriteView.frameImage = art[.idle].frames[1]
+        } else if quotaLook == .blink {
+            spriteView.frameImage = animation.frames[working ? 3 : 1]
+        } else if quotaLook == .ring, art.lookFrames.count == 16 {
+            let above = quotaRing.abovePet
+            spriteView.frameImage = working ? deskLooks[above ? 0 : 1] : art.lookFrames[above ? 0 : 8]
         } else if let time = PetBehavior.waveTime(waiting: presentation.activity == .waiting,
                                                   elapsed: elapsed, reduceMotion: reduceMotion),
                   let wave = art.animations["waving"], time < wave.timing.duration,

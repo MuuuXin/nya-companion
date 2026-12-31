@@ -23,8 +23,8 @@ mkdir -p "$staged_bundle/Contents/MacOS" "$target/animations" "$target/sofa"
 /usr/bin/install -m 755 "$binary" "$staged_bundle/Contents/MacOS/NyaCompanion"
 /usr/bin/install -m 644 "$project/LICENSE" "$target/LICENSE"
 /usr/bin/install -m 644 "$resources/app/Info.plist" "$staged_bundle/Contents/Info.plist"
-/usr/bin/install -m 644 "$resources/animations/"{animations.json,spritesheet.png,poses.png,work-pats.png,drag-run.png,coffee.png} "$target/animations/"
-/usr/bin/install -m 644 "$resources/sofa/"{sofa.png,sofa-pats.png} "$target/sofa/"
+/usr/bin/install -m 644 "$resources/animations/"{animations.json,spritesheet.png,poses.png,work-pats.png,drag-run.png,coffee.png,quota-looks.png,helpers.png,helper-trot.png} "$target/animations/"
+/usr/bin/install -m 644 "$resources/sofa/"{sofa.png,sofa-pats.png,leap.png} "$target/sofa/"
 /usr/bin/sips -z 512 512 "$resources/app/AppIcon.png" --out "$stage/icon-512.png" >/dev/null
 /usr/bin/sips -s format icns "$stage/icon-512.png" \
     --out "$staged_bundle/Contents/Resources/AppIcon.icns" >/dev/null

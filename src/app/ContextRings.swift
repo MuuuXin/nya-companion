@@ -245,6 +245,7 @@ final class QuotaRing {
     private var visibleFrame = NSRect.zero
     var notice = PetNotice()
     var onInspect: ((Bool) -> Void)?
+    var abovePet: Bool { (layout?.frame.minY ?? petFrame.maxY) >= petFrame.maxY }
 
     private func makeWindow(_ content: NSView) -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],

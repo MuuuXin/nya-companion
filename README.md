@@ -12,6 +12,8 @@ An interactive desktop pet for Codex on macOS. She types while you work, lets yo
 
 这是一个独立的个人项目，与 OpenAI 无隶属或赞助关系。
 
+[子代理动画预览](previews/helpers.gif) · [使用说明](docs/usage.md#子代理)
+
 **想先看动画？** 下载源码并解压，在浏览器中打开 [previews/index.html](previews/index.html)，按空格播放，左右方向键逐帧查看。无需连接真实会话。
 
 **运行前请先看[数据与权限](PRIVACY.md)。** 桌宠会读取本机客户端日志和状态数据库，可能显示任务标题，也可能通过客户端查询账户额度。直接构建不会写入 Codex Hooks。
@@ -48,7 +50,7 @@ NyaCompanion 在菜单栏显示爪印。试运行不会注册 Codex Hooks。要�
 open "dist/NyaCompanion动画调试器.app"
 ```
 
-调试器可逐帧播放动作、切换昼夜、模拟额度耗尽。它使用模拟输入，查看动画时无需真实会话。要修改动画可从 [127 张透明源帧](assets) 和 [图集制作说明](docs/art.md) 开始。运行时图集已包含在 [resources](resources) 中。
+调试器可逐帧播放动作、切换昼夜、模拟额度耗尽。它使用模拟输入，查看动画时无需真实会话。要修改动画可从 [透明源帧](assets) 和 [图集制作说明](docs/art.md) 开始。运行时图集已包含在 [resources](resources) 中。
 
 ## 工程入口
 

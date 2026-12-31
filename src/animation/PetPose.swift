@@ -52,13 +52,16 @@ struct PetPose: Equatable {
 struct PetPoseAtlas {
     let frames: [CGImage]
     let work: [CGImage]
+    let puzzled: [CGImage]
     let coffee: [CGImage]
     // The six original beats use four distinct hand drawings in each head direction.
     private static let hands = [0, 1, 2, 0, 3, 0]
 
     init(url: URL, workURL: URL, coffeeURL: URL) throws {
         frames = try PetArt.readCells(url, rows: 2, columns: 6, scale: 1)
-        work = try PetArt.readCells(workURL, rows: PetPose.Lean.allCases.count, columns: 4, scale: 2)
+        let desk = try PetArt.readCells(workURL, rows: PetPose.Lean.allCases.count + 1, columns: 4, scale: 2)
+        work = Array(desk.dropLast(4))
+        puzzled = Array(desk.suffix(4))
         coffee = try PetArt.readCells(coffeeURL, rows: 2, columns: 6, scale: 1)
     }
 

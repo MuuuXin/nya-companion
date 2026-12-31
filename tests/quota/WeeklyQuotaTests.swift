@@ -18,7 +18,7 @@ struct WeeklyQuotaTests {
         bag.update(QuotaDisplay(nil, at: sample.reported), at: 0)
         bag.update(display, at: 1)
         #expect(bag.frame(at: 1, activity: .running, reduced: false) == nil)
-        #expect(bag.frame(at: 2, activity: .idle, reduced: false) == .laptop)
+        #expect(bag.frame(at: 2, activity: .idle, reduced: false) == .pauseTyping)
         #expect(bag.frame(at: 4, activity: .idle, reduced: false) == .resting)
         bag.update(QuotaDisplay(sample, at: sample.reset), at: 5)
         #expect(bag.frame(at: 5, activity: .idle, reduced: false) == .resting)

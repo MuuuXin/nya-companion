@@ -35,7 +35,7 @@ enum Scene: String, CaseIterable, Identifiable {
         case .workPat: return "头部从居中向两侧各偏 2.5°、5°。双手按原来的节奏敲键。"
         case .roll: return "跳过仰躺和小睡的长停留，保留翻身和回正的动作时长。"
         case .weekLimit: return "模拟五小时用量为 40%、周用量为 100% 时的休息动作。"
-        case .limit: return "模拟额度从可用变为耗尽。白天仰躺，夜间直接侧睡。"
+        case .limit: return "原地合上电脑，向后跳进沙发。夜间落稳后翻身侧睡。"
         case .rise, .resume: return "模拟额度恢复。白天从仰躺起身，夜间从侧睡起身。"
         case .wave: return "跳过 15 秒等待，直接检查审批提醒的挥手动作。"
         case .gaze: return "从正上方开始，顺时针检查 16 个视线方向。"
@@ -213,7 +213,10 @@ struct SceneLibrary {
         var bag = Beanbag()
         let swing = Beanbag.Swing(start: 0.24, leftFirst: true, both: true)
         let waking = scene == .rise || scene == .resume
-        if scene == .limit || scene == .weekLimit { bag.update(quota(60), at: 0) }
+        if scene == .limit || scene == .weekLimit {
+            bag.update(quota(60), at: 0)
+            _ = bag.frame(at: 0, activity: .running, reduced: false, night: night)
+        }
         if scene == .weekLimit {
             let spent = QuotaReading(reported: date, reset: date.addingTimeInterval(18000), used: 40,
                                      weeklyUsed: 100, weeklyReset: date.addingTimeInterval(420000))
@@ -233,7 +236,10 @@ struct SceneLibrary {
                 let dark = scene == .sleep || (scene.supportsNight && night)
                 state = bag.frame(at: now, activity: scene == .resume ? .running : .idle, reduced: false, night: dark)
             }
-            if let state { return Cel(art: sofa.image(state, poses: poses), label: String(describing: state)) }
+            if let state {
+                let coffee = night && state.atDesk ? poses.coffee[0] : nil
+                return Cel(art: sofa.image(state, poses: poses), steam: coffee, label: String(describing: state))
+            }
             if scene == .resume { return work(t, night: night, pat: nil) }
             return Cel(art: art[.idle].frames[0], label: "待机")
         }

@@ -105,7 +105,9 @@ struct RolloutLines {
 private struct RolloutCursor {
     let identity: UInt64
     let sessionID: String?
-    var quotaOnly = false
+    var isChild = false
+    var helperID: String?
+    var helperTurn: Turn?
     var offset: UInt64 = 0
     var modified: Date = .distantPast
     var usage: ContextUsage?
@@ -124,7 +126,9 @@ private struct RolloutCursor {
                      decoder: RolloutDecoder) throws -> RolloutCursor {
         var sessionID: String?
         var foundHeader = false
-        var quotaOnly = false
+        var isChild = false
+        var helperID: String?
+        var historyEnd = 0
         var reader = RolloutLines()
         while !foundHeader, let bytes = try handle.read(upToCount: 64 * 1024), !bytes.isEmpty {
             reader.append(bytes) { line in
@@ -139,15 +143,39 @@ private struct RolloutCursor {
                    let meta = json["payload"] as? [String: Any],
                    meta["originator"] as? String == "Codex Desktop",
                    let source = meta["source"] as? [String: Any], source["subagent"] != nil {
-                    quotaOnly = true
+                    isChild = true
+                    // Automatic reviews also have a subagent source. Only animated workers
+                    // have thread_spawn metadata, and may inherit their parent's turns.
+                    if let agent = source["subagent"] as? [String: Any],
+                       agent["thread_spawn"] is [String: Any], let id = meta["id"] as? String, !id.isEmpty {
+                        helperID = id
+                        historyEnd = meta["subagent_history_start_ordinal"] as? Int ?? 0
+                    }
                 }
             }
         }
         guard foundHeader else { return RolloutCursor(identity: identity, sessionID: nil) }
-        var cursor = RolloutCursor(identity: identity, sessionID: sessionID, quotaOnly: quotaOnly)
+        var cursor = RolloutCursor(identity: identity, sessionID: sessionID, isChild: isChild, helperID: helperID)
+        // Ordinal zero is the header. Count physical lines, even those over maxSize.
+        // A partially written fork must be reopened once copying has finished.
+        if historyEnd > 0 {
+            try handle.seek(toOffset: 0)
+            var remaining = historyEnd
+            while remaining > 0 {
+                guard let chunk = try handle.read(upToCount: 64 * 1024), !chunk.isEmpty else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                var start = chunk.startIndex
+                while remaining > 0, let end = chunk[start...].firstIndex(of: 10) {
+                    remaining -= 1
+                    start = end + 1
+                }
+                cursor.offset += UInt64(remaining == 0 ? start : chunk.count)
+            }
+        }
         // Recover recent activity without decoding an entire long conversation.
         let lookback: UInt64 = 16 * 1024 * 1024
-        if size > lookback {
+        if size > lookback && size - lookback > cursor.offset {
             cursor.offset = size - lookback
             try handle.seek(toOffset: cursor.offset - 1)
             if try handle.read(upToCount: 1) != Data([10]) { cursor.lines.skipPartialLine() }
@@ -164,6 +192,9 @@ final class RolloutMonitor {
     private let output: (Presentation) -> Void
     private let directory: ContextDirectory
     private let completed: (String?) -> Void
+    private let helpers: (HelperUpdate) -> Void
+    private var lastHelpers: Set<Turn> = []
+    private var reports: [Turn: Lifecycle] = [:]
     private let contexts: (([ContextRow]) -> Void)?
     private let quota: (QuotaDisplay?) -> Void
     private var quotaTracker = QuotaTracker()
@@ -188,12 +219,14 @@ final class RolloutMonitor {
     init(sessions: URL, inbox: ApprovalInbox, contexts: (([ContextRow]) -> Void)? = nil,
          readAccount: ((Date) -> QuotaReading?)? = nil,
          quota: @escaping (QuotaDisplay?) -> Void = { _ in },
+         helpers: @escaping (HelperUpdate) -> Void = { _ in },
          completed: @escaping (String?) -> Void = { _ in },
          output: @escaping (Presentation) -> Void) {
         self.sessions = sessions.standardizedFileURL
         self.inbox = inbox
         self.directory = ContextDirectory(home: sessions.deletingLastPathComponent())
         self.completed = completed
+        self.helpers = helpers
         self.contexts = contexts
         self.readAccount = readAccount
         self.quota = quota
@@ -242,6 +275,7 @@ final class RolloutMonitor {
         guard desktopStarted != date else { return }
         desktopStarted = date
         cursors.removeAll()
+        reports.removeAll()
         quotaTracker = QuotaTracker()
         queryID = nil
         retryAfter = .distantPast
@@ -309,7 +343,7 @@ final class RolloutMonitor {
             // child that has no tracked turn. Keep tailing recent writers.
             let recent = now.addingTimeInterval(-30)
             let files = cursors.compactMap { url, cursor in
-                !cursor.active.isEmpty || ((cursor.sessionID != nil || cursor.quotaOnly) &&
+                !cursor.active.isEmpty || cursor.helperTurn != nil || ((cursor.sessionID != nil || cursor.isChild) &&
                     cursor.modified >= recent) ? url : nil
             }
             for url in files { update(url, live: true) }
@@ -376,11 +410,27 @@ final class RolloutMonitor {
             var active = cursor.active
             var usage = cursor.usage
             let sessionID = cursor.sessionID
-            if sessionID != nil || cursor.quotaOnly {
+            let helperID = cursor.helperID
+            var helperTurn = cursor.helperTurn
+            if sessionID != nil || cursor.isChild {
                 let now = Date()
                 try cursor.read(handle) { line in
                     if quotaTracker.consume(line, decoder: decoder, now: now) {
                         nextQuotaCheck = .distantPast
+                    }
+                    if let helperID {
+                        guard let event = decoder.event(from: line, sessionID: helperID, live: live),
+                              event.timestamp >= earliest else { return }
+                        if event.kind == .started {
+                            helperTurn = event.turn
+                        } else if helperTurn == event.turn {
+                            helperTurn = nil
+                            if live, event.timestamp >= observeFrom, abs(event.timestamp.timeIntervalSince(now)) < 10,
+                               event.kind == .finished || event.kind == .failed {
+                                reports[event.turn] = event.kind
+                            }
+                        }
+                        return
                     }
                     guard let sessionID else { return }
                     if contexts != nil { ContextUsage.consume(line, into: &usage) }
@@ -410,6 +460,7 @@ final class RolloutMonitor {
             }
             cursor.usage = usage
             cursor.active = active
+            cursor.helperTurn = helperTurn
             cursor.modified = modified
             if cursor.offset > 0 { cursors[url] = cursor }
         } catch {
@@ -490,6 +541,13 @@ final class RolloutMonitor {
             }
             rows.sort { $0.id < $1.id }
             if rows != lastRows { lastRows = rows; contexts(rows) }
+        }
+
+        let workers = Set(cursors.values.compactMap(\.helperTurn))
+        if workers != lastHelpers || !reports.isEmpty {
+            helpers(HelperUpdate(active: workers, reports: reports))
+            lastHelpers = workers
+            reports.removeAll()
         }
 
         let previous = state.presentation

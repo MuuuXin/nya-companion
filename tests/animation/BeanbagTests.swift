@@ -58,7 +58,7 @@ struct BeanbagTests {
         #expect(frame(1,.running) == nil)
         #expect(frame(2,.waiting) == nil)
         #expect(frame(3,.failed) == nil)
-        #expect([4.0,4.3,4.6,5.1,5.7,6.0].map { frame($0) } == [.laptop,.ribbon,.sitting,.stretch,.falling,.resting])
+        #expect([4.0,4.2,4.4,5.1].map { frame($0) } == [.hop,.airborne,.falling,.resting])
         pet.update(display(100), at:7)
         #expect(frame(7) == .resting)
         pet.update(QuotaDisplay(nil,at:reset),at:11)
@@ -67,6 +67,55 @@ struct BeanbagTests {
         pet.update(display(1),at:13)
         #expect(frame(13) == nil)
         #expect(frame(14,.running) == nil)
+    }
+
+    @Test func exhaustionContinuesFromTypingWithoutStandingUp() {
+        for night in [false, true] {
+            var pet = Beanbag()
+            pet.update(display(99), at: 0)
+            #expect(pet.frame(at: 0, activity: .running, reduced: false, night: night) == nil)
+            pet.update(display(100), at: 1)
+            #expect(pet.frame(at: 1, activity: .running, reduced: false, night: night) == nil)
+            var frames: [Beanbag.Frame] = []
+            for tick in 0...60 {
+                let now = 2 + Double(tick) / 30
+                if tick == 10 { pet.update(display(100), at: now) }
+                let frame = pet.frame(at: now, activity: .idle, reduced: false, night: night)
+                #expect(frame != nil)
+                if let frame, frame != frames.last { frames.append(frame) }
+            }
+            let expected: [Beanbag.Frame] = night
+                ? [.pauseTyping, .closing, .closed, .pushOff, .airborne, .falling, .resting, .leaning, .onSide, .asleep]
+                : [.pauseTyping, .closing, .closed, .pushOff, .airborne, .falling, .resting]
+            #expect(frames == expected)
+        }
+    }
+
+    @Test func resultDuringExhaustionDoesNotInterruptTheJump() {
+        for result: Activity in [.jumping, .failed] {
+            var pet = Beanbag()
+            pet.update(display(99), at: 0)
+            _ = pet.frame(at: 0, activity: .running, reduced: false)
+            pet.update(display(100), at: 1)
+            let frames = [1.0, 1.15, 1.4, 1.6, 1.75, 1.93, 2.1, 2.2].map {
+                pet.frame(at: $0, activity: result, reduced: false)
+            }
+            #expect(frames == [.pauseTyping, .closing, .closed, .pushOff, .airborne, .falling, .resting, .resting])
+            #expect(pet.frame(at: 2.3, activity: .idle, reduced: false) == .resting)
+        }
+    }
+
+    @Test func deskRecoveryAndReducedMotionSkipTheLeap() {
+        var pet = Beanbag()
+        pet.update(display(99), at: 0)
+        _ = pet.frame(at: 0, activity: .running, reduced: false)
+        pet.update(display(100), at: 1)
+        var reduced = pet
+        #expect(reduced.frame(at: 1, activity: .idle, reduced: true) == .resting)
+        #expect(pet.frame(at: 1, activity: .idle, reduced: false) == .pauseTyping)
+        #expect(pet.frame(at: 1.3, activity: .idle, reduced: false) == .closed)
+        pet.update(display(0), at: 1.35)
+        #expect(pet.frame(at: 1.36, activity: .running, reduced: false) == nil)
     }
 
     @Test func laptopOnlyWhenActuallyWorking() {
@@ -101,7 +150,7 @@ struct BeanbagTests {
         pet.update(display(99),at:0)
         #expect(frame(10) == nil)
         pet.update(display(100),at:11)
-        #expect(frame(11) == .laptop)
+        #expect(frame(11) == .hop)
         #expect(frame(13) == .resting)
         let first = try #require(stride(from:13.0,through:19.05,by:0.025).first { frame($0) != .resting })
         #expect((3...6.03).contains(first-13))
@@ -119,7 +168,7 @@ struct BeanbagTests {
 
     @Test func inbetweensKeepTheRestingPoseStill() throws {
         let assets = TestResources.builtIn
-        let atlas = try BeanbagAtlas(url: assets.sofa, patsURL: assets.sofaPats)
+        let atlas = try BeanbagAtlas(url: assets.sofa, patsURL: assets.sofaPats, leapURL: assets.sofaLeap)
         func pixels(_ pose: Beanbag.Frame) throws -> [UInt32] {
             let ctx = try #require(CGContext(data: nil, width: 192, height: 208, bitsPerComponent: 8,
                 bytesPerRow: 768, space: CGColorSpaceCreateDeviceRGB(),
@@ -149,7 +198,7 @@ struct BeanbagTests {
         pet.update(nil,at:4)
         #expect(pet.frame(at:4,activity:.idle,reduced:false) == nil)
         let assets = TestResources.builtIn
-        let atlas = try BeanbagAtlas(url: assets.sofa, patsURL: assets.sofaPats)
+        let atlas = try BeanbagAtlas(url: assets.sofa, patsURL: assets.sofaPats, leapURL: assets.sofaLeap)
         #expect(atlas.frames.count == 16)
         #expect(atlas.frames.allSatisfy { $0.width == 192 && $0.height == 208 })
     }
@@ -203,7 +252,7 @@ struct BeanbagTests {
         }
         pet.update(display(95), at: 0)
         pet.update(display(100), at: 1)
-        let settle: [Beanbag.Frame?] = [.laptop, .ribbon, .sitting, .leaning, .onSide, .asleep, .asleep]
+        let settle: [Beanbag.Frame?] = [.hop, .airborne, .resting, .leaning, .asleep, .asleep, .asleep]
         #expect([1.0, 1.25, 1.6, 2.0, 2.5, 3.0, 3600.0].map(pose) == settle)
         pet.update(display(0), at: 3601)
         let wake: [Beanbag.Frame?] = [.onSide, .leaning, .rubEyes, .sitting, .standing, nil]

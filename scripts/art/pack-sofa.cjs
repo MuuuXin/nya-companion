@@ -11,6 +11,9 @@ const width = 192, height = 208
 async function pack() {
     const names = ['sitting', 'stretch', 'falling', 'resting', 'left-up', 'right-up', 'leaning', 'on-side',
         'asleep', 'rub-eyes', 'ribbon', 'laptop', 'left-low', 'left-mid', 'right-low', 'right-mid']
+    const leap = ['office/typing/04.png', ...['closing', 'closed', 'desk', 'takeoff', 'high']
+        .map(name => 'sofa/leap/' + name + '.png')]
+    await save(path.join(dest, 'leap.png'), await grid(leap, 3))
     const base = await grid(names.map(name => 'sofa/frames/' + name + '.png'), 4)
     await save(path.join(dest, 'sofa.png'), base)
     const atlas = sharp(path.join(dest, 'sofa.png'))
@@ -31,6 +34,6 @@ async function pack() {
         }
     }
     await save(path.join(dest, 'sofa-pats.png'), await grid(tiles, columns.length))
-    console.log(tiles.length + ' sofa pat frames')
+    console.log(tiles.length + ' sofa pat frames, 6 leap frames')
 }
 pack().catch(error => { console.error(error); process.exitCode = 1 })

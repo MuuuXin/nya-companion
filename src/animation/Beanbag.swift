@@ -7,7 +7,16 @@ struct Beanbag {
         case sitting, stretch, falling, resting, leftUp, rightUp
         case leaning, onSide, asleep
         case rubEyes, ribbon, laptop, leftLow, leftMid, rightLow, rightMid
+        // Two rows of three in leap.png. The first drawing shares the typing blink.
+        case pauseTyping, closing, closed, pushOff, hop, airborne
         case standing
+
+        var atDesk: Bool {
+            switch self {
+            case .pauseTyping, .closing, .closed, .pushOff: return true
+            default: return false
+            }
+        }
 
         // Each row has five complete drawings. The foot animation keeps its own clock.
         static let patRows: [Frame] = [.resting, .asleep, .leftLow, .leftMid, .leftUp,
@@ -20,7 +29,7 @@ struct Beanbag {
     }
 
     private enum Phase {
-        case awake, pending, settling(TimeInterval), lounging
+        case awake, pending, settling(TimeInterval, laptop: Bool), lounging
         case turning(TimeInterval), sleeping(until: TimeInterval?), turningBack(TimeInterval)
         case gettingUp(TimeInterval, from: Frame?), standing(TimeInterval)
     }
@@ -56,6 +65,7 @@ struct Beanbag {
     private var phase = Phase.awake
     private var nextTurn: TimeInterval?
     private var lastFrame: Frame?
+    private var wasTyping = false
     private var receivedDisplay = false
     private var swing: Swing?
     private var firstSwing = true
@@ -76,6 +86,8 @@ struct Beanbag {
             // is needed for the pet to wake up. The dial can still be unknown.
             swing = nil
             switch phase {
+            case .settling where lastFrame?.atDesk == true:
+                phase = .awake
             case .settling, .lounging, .turning, .sleeping, .turningBack:
                 phase = .gettingUp(now, from: lastFrame)
             case .pending: phase = .awake
@@ -87,6 +99,7 @@ struct Beanbag {
     mutating func frame(at now: TimeInterval, activity: Activity,
                         reduced: Bool, night: Bool = false, petting: Bool = false) -> Frame? {
         let result = nextFrame(at: now, activity: activity, reduced: reduced, night: night, petting: petting)
+        wasTyping = activity == .running && result == nil
         lastFrame = result
         return result
     }
@@ -128,11 +141,22 @@ struct Beanbag {
             phase = .standing(start + lead + 0.90)
             return .standing
         }
-        guard activity == .idle else {
+        // When a result and exhaustion arrive together, keep the hands at the
+        // keyboard. The result notice and its normal completion timer still run.
+        let result = !reduced && (activity == .jumping || activity == .failed)
+        let finishing: Bool
+        switch phase {
+        case .pending: finishing = result && wasTyping
+        case .settling: finishing = result
+        default: finishing = false
+        }
+        guard activity == .idle || finishing else {
             swing = nil
             nextTurn = nil
             switch phase {
-            case .settling, .turning, .turningBack:
+            case .settling:
+                phase = .pending
+            case .turning, .turningBack:
                 phase = night ? .sleeping(until: nil) : .lounging
             default: break
             }
@@ -145,19 +169,25 @@ struct Beanbag {
             phase = night ? .sleeping(until: nil) : .lounging
             return night ? .asleep : .resting
         }
-        if case .pending = phase { phase = .settling(now) }
-        if case .settling(let start) = phase {
-            let t = now - start
-            if t < 0.18 { return .laptop }
-            if t < 0.48 { return .ribbon }
-            if t < 0.82 { return .sitting }
-            if night {
-                if t < 1.36 { return .leaning }
-                if t < 1.82 { return .onSide }
-            } else {
-                if t < 1.63 { return .stretch }
-                if t < 1.94 { return .falling }
+        if case .pending = phase { phase = .settling(now, laptop: wasTyping) }
+        if case .settling(let start, let laptop) = phase {
+            var t = now - start
+            if laptop {
+                if t < 0.10 { return .pauseTyping }
+                if t < 0.24 { return .closing }
+                if t < 0.54 { return .closed }
+                t -= 0.54
             }
+            if t < 0.13 { return laptop ? .pushOff : .hop }
+            if t < 0.30 { return .airborne }
+            if t < 0.48 { return .falling }
+            if night {
+                if t < 0.80 { return .resting }
+                if t < 1.02 { return .leaning }
+                if t < 1.32 { return .onSide }
+            }
+            // An error reaction can outlast the landing. Do not flash its last cel.
+            if finishing { return night ? .asleep : .resting }
             phase = night ? .sleeping(until: nil) : .lounging
         }
         if case .lounging = phase, night {

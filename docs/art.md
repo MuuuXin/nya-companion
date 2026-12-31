@@ -11,14 +11,28 @@
 | `actions/{idle,waving,jumping,failed,waiting,review,gaze}`、`office/typing` | `animations/spritesheet.png` 的常规动作和末两行的 16 个转头方向 |
 | `running/frames` | `animations/drag-run.png`，第一行向右，第二行向左。同步更新基础图集的第 2、3 行 |
 | `petting/standing/frames`、`office/dozing` | `animations/poses.png`，站立摸头和打盹各 6 帧 |
-| `petting/working/center` | `animations/work-pats.png`，五行分别为居中、左 2.5°、左 5°、右 2.5°、右 5°，每列一个手势 |
+| `petting/working/center` | `animations/work-pats.png`，前五行分别为居中、左 2.5°、左 5°、右 2.5°、右 5°，每列一个手势。第六行来自打字首帧，睁眼向左右各偏头两档 |
+| `helpers/01.png` 至 `04.png` | `animations/helpers.png`，第一行左右爪交替敲键，第二行成功和失败 |
+| `helpers/{01,03,04}.png` 与 [步态脚本](../scripts/art/helper-trot.cjs) | `animations/helper-trot.png`，三行依次是空嘴、叼绿勾、叼红叉，每行 4 帧 |
+| `office/quota/{up,down}.png` | `animations/quota-looks.png`，整张打字帧的仰视和俯视版本。手、键盘和电脑对齐打字首帧 |
 | `office/coffee` | `animations/coffee.png`，2 行 × 6 帧，杯子和热气使用透明背景 |
+| `office/typing/04.png`、`sofa/leap` | `sofa/leap.png`，首行是停手、合盖中、合盖完成，次行是从电脑前起跳、待机起跳、后仰腾空。落地后依次接 `falling.png` 和 `resting.png` |
 | `sofa/frames` | `sofa/sofa.png`，16 个沙发动作，包括白天翻身和夜间入睡共用的 `on-side.png` |
 | `petting/{reclining,sleeping}/frames` | `sofa/sofa-pats.png`，8 行 × 5 个头部位置 |
 
 以上生成位置均相对 [resources](../resources)。跑步与工作摸头每格 384 × 416，其余每格 192 × 208。
 
+打包时，[瞳色脚本](../scripts/art/helper-eyes.cjs) 按主代理打字首帧的紫色调整子代理的虹膜。全部 16 帧在缩放完成后统一调色，避免颜色扩散到眼线外。若重画时移动眼睛，请同步更新脚本里的眼睛中心坐标。
+
+## 桌面显示
+
+[DesktopFrames.swift](../src/animation/DesktopFrames.swift) 按普通打字帧的 192 像素宽度和 132 点显示宽度计算像素密度。主代理使用 192 × 208 像素显示在 132 × 143 点内，子代理使用 105 × 113 像素显示在 72 × 78 点内。跑步和工作摸头的高清帧在首次显示时缩小并缓存。子代理的 16 帧在载入时统一缩小。这个处理只作用于桌面显示，调试器仍能读取原始分辨率。
+
 ## 动作时序
+
+额度耗尽时以 [打字闭眼帧](../assets/office/typing/04.png) 为合盖起点。合盖的两张图共用头部、领结和外裙轮廓。屏盖绕铰链转动，电脑底座留在原位。两条起跳路径共用同一张人物画稿，只有 `desk.png` 在脚下保留合好的电脑。修改时对照 [额度动画测试](../tests/animation/QuotaMoodTests.swift)，检查底座的两条边、圆角和屏盖标志。调整躺姿衣领和裙摆时，同步检查六张抬脚图和五张仰躺摸头图。
+
+子代理每 100 毫秒移动 12 点并切换一张跑步画稿，四张循环。向右移动时倒放步伐，头部、发饰和纸条的朝向保持不变。近侧后腿的外缘与臀部共用一条连续曲线，腿根和腹线随抬腿收起。子代理从主代理身后走出，交差时停留 0.6 秒。主代理点头或歪头，每 200 毫秒切换一次姿势。修改源帧的脸、发尾或纸条轮廓时也要检查步态脚本中的分层边界。
 
 工作摸头使用四种完整的手部姿势。单轮六拍依次为 `down → near → far → down → press → down`，时长来自 [animations.json](../resources/animations/animations.json) 的 `running`。默认前五拍各 120 毫秒，末拍 220 毫秒。鼠标只改变行，打字时钟选列，热气沿用同一时钟并跨两轮循环。
 
